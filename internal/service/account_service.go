@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"anditakaesar.com/bank-saving-system/internal/errs"
 	"anditakaesar.com/bank-saving-system/internal/models"
@@ -13,6 +14,7 @@ import (
 type AccountService interface {
 	ListAccountsByCustomer(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error)
 	CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error)
+	UpdateAccount(ctx context.Context, param params.UpdateAccountParam) (*models.Account, error)
 }
 
 type accountService struct {
@@ -41,4 +43,13 @@ func (s *accountService) CreateAccount(ctx context.Context, param params.CreateA
 	}
 
 	return s.repo.CreateAccount(ctx, param)
+}
+
+func (s *accountService) UpdateAccount(ctx context.Context, param params.UpdateAccountParam) (*models.Account, error) {
+	newName := strings.TrimSpace(param.Name)
+	if newName == "" {
+		return nil, errs.ErrAccountInvalidName
+	}
+
+	return s.repo.UpdateAccount(ctx, param)
 }

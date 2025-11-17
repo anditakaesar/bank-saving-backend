@@ -33,6 +33,7 @@ func registerCustomerRoutes(api *echo.Group, customerService service.CustomerSer
 	custAccountGroup := customerGroup.Group("/:customerID/accounts")
 	custAccountGroup.GET("", customerHandler.ListAccountByCustomer)
 	custAccountGroup.POST("", customerHandler.CreateAccount)
+	custAccountGroup.PATCH("/:accountID", customerHandler.UpdateAccount)
 }
 
 func registerDepositTypeRoutes(api *echo.Group, depositTypeService service.DepositTypeService) {

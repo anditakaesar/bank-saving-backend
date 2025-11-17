@@ -14,3 +14,9 @@ type CreateAccountParam struct {
 	Name          string
 	Balance       decimal.Decimal
 }
+
+type UpdateAccountParam struct {
+	ID         int64
+	CustomerID int64
+	Name       string
+}

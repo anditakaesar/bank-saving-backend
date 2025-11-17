@@ -292,3 +292,60 @@ func (h *CustomerHandler) CreateAccount(c echo.Context) error {
 		},
 	})
 }
+
+func (h *CustomerHandler) UpdateAccount(c echo.Context) error {
+	customerID, err := strconv.ParseInt(c.Param("customerID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid customer id",
+		})
+	}
+
+	accountID, err := strconv.ParseInt(c.Param("accountID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid account id",
+		})
+	}
+
+	var req dto.UpdateAccountRequest
+	err = c.Bind(&req)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid request body",
+		})
+	}
+
+	account, err := h.accountService.UpdateAccount(c.Request().Context(), params.UpdateAccountParam{
+		ID:         accountID,
+		CustomerID: customerID,
+		Name:       req.Name,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, errs.ErrAccountNotFoundOrDeleted):
+			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
+				Message: errs.ErrAccountNotFoundOrDeleted.Error(),
+			})
+		case errors.Is(err, errs.ErrAccountNameExists):
+			return c.JSON(http.StatusConflict, dto.ApiResponse[any]{
+				Message: errs.ErrAccountNameExists.Error(),
+			})
+
+		default:
+			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
+				Message: "failed to update account",
+			})
+		}
+	}
+
+	return c.JSON(http.StatusCreated, dto.ApiResponse[dto.AccountItem]{
+		Body: dto.AccountItem{
+			ID:                 account.ID,
+			Name:               account.Name,
+			DepositTypeName:    account.DepositTypeName,
+			AnnualInterestRate: account.AnnualInterestRate,
+			Balance:            account.Balance,
+		},
+	})
+}

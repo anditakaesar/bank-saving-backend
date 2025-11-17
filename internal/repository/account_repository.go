@@ -18,6 +18,7 @@ import (
 type AccountRepository interface {
 	GetAccounts(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error)
 	CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error)
+	UpdateAccount(ctx context.Context, param params.UpdateAccountParam) (*models.Account, error)
 }
 
 type accountRepository struct {
@@ -155,4 +156,42 @@ func (r *accountRepository) CreateAccount(ctx context.Context, param params.Crea
 	}
 
 	return &account, nil
+}
+
+func (r *accountRepository) UpdateAccount(ctx context.Context, param params.UpdateAccountParam) (*models.Account, error) {
+	const query = `
+		UPDATE accounts
+		SET name = $1, updated_at = NOW()
+		WHERE id = $2 AND customer_id = $3 AND deleted_at IS NULL
+		RETURNING id, name, customer_id, deposit_type_name, annual_interest_rate, deposit_type_id, balance, created_at, updated_at, deleted_at
+	`
+	var c models.Account
+
+	err := r.db.QueryRow(ctx, query, param.Name, param.ID, param.CustomerID).Scan(
+		&c.ID,
+		&c.Name,
+		&c.CustomerID,
+		&c.DepositTypeName,
+		&c.AnnualInterestRate,
+		&c.DepositTypeID,
+		&c.Balance,
+		&c.CreatedAt,
+		&c.UpdatedAt,
+		&c.DeletedAt,
+	)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, errs.ErrAccountNotFoundOrDeleted
+		}
+
+		if pgErr, ok := err.(*pgconn.PgError); ok {
+			if pgErr.Code == constants.PGERR_DUPLICATE_CODE {
+				return nil, errs.ErrAccountNameExists
+			}
+		}
+
+		return nil, err
+	}
+
+	return &c, nil
 }
