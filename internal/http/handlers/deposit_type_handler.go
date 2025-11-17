@@ -25,17 +25,12 @@ func (h *DepositTypeHandler) ListDepositTypes(c echo.Context) error {
 
 	err := req.Parse(c.QueryParam("page"), c.QueryParam("size"))
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-			Message: err.Error(),
-		})
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 
 	depositTypes, err := h.depositTypeService.ListDepositTypes(c.Request().Context(), req.Page, req.Size)
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
-			Body:    nil,
-			Message: "failed to fetch deposit types",
-		})
+		return echo.NewHTTPError(http.StatusInternalServerError, "failed to fetch deposit types")
 	}
 
 	items := make([]dto.DepositTypeItem, 0, len(depositTypes))
@@ -60,30 +55,20 @@ func (h *DepositTypeHandler) CreateDepositType(c echo.Context) error {
 
 	err := c.Bind(&req)
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-			Message: "invalid request body",
-		})
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 
 	depositType, err := h.depositTypeService.CreateDepositType(c.Request().Context(), req.Name, req.AnnualInterestRate)
 	if err != nil {
 		switch {
 		case errors.Is(err, errs.ErrDepositTypeNameExists):
-			return c.JSON(http.StatusConflict, dto.ApiResponse[any]{
-				Message: errs.ErrDepositTypeNameExists.Error(),
-			})
+			return echo.NewHTTPError(http.StatusConflict, errs.ErrDepositTypeNameExists.Error())
 		case errors.Is(err, errs.ErrDepositTypeInvalidName):
-			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-				Message: errs.ErrDepositTypeInvalidName.Error(),
-			})
+			return echo.NewHTTPError(http.StatusBadRequest, errs.ErrDepositTypeInvalidName.Error())
 		case errors.Is(err, errs.ErrDepositTypeInvalidInterestRate):
-			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-				Message: errs.ErrDepositTypeInvalidInterestRate.Error(),
-			})
+			return echo.NewHTTPError(http.StatusBadRequest, errs.ErrDepositTypeInvalidInterestRate.Error())
 		default:
-			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
-				Message: "failed to create deposit type",
-			})
+			return echo.NewHTTPError(http.StatusInternalServerError, "failed to create deposit type")
 		}
 	}
 
@@ -102,18 +87,14 @@ func (h *DepositTypeHandler) UpdateDepositType(c echo.Context) error {
 
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-			Message: "invalid deposit type id",
-		})
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid deposit type id")
 	}
 
 	var req dto.UpdateDepositTypeRequest
 
 	err = c.Bind(&req)
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-			Message: "invalid request body",
-		})
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 
 	depositType, err := h.depositTypeService.UpdateDepositType(ctx, params.UpdateDepositTypeParam{
@@ -124,21 +105,13 @@ func (h *DepositTypeHandler) UpdateDepositType(c echo.Context) error {
 	if err != nil {
 		switch {
 		case errors.Is(err, errs.ErrDepositTypeNotFoundOrDeleted):
-			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
-				Message: errs.ErrDepositTypeNotFoundOrDeleted.Error(),
-			})
+			return echo.NewHTTPError(http.StatusNotFound, errs.ErrDepositTypeNotFoundOrDeleted.Error())
 		case errors.Is(err, errs.ErrDepositTypeNameExists):
-			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-				Message: errs.ErrDepositTypeNameExists.Error(),
-			})
+			return echo.NewHTTPError(http.StatusBadRequest, errs.ErrDepositTypeNameExists.Error())
 		case errors.Is(err, errs.ErrDepositTypeInvalidInterestRate):
-			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-				Message: errs.ErrDepositTypeInvalidInterestRate.Error(),
-			})
+			return echo.NewHTTPError(http.StatusBadRequest, errs.ErrDepositTypeInvalidInterestRate.Error())
 		default:
-			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
-				Message: "failed to update deposit type",
-			})
+			return echo.NewHTTPError(http.StatusInternalServerError, "failed to update deposit type")
 		}
 	}
 
@@ -157,22 +130,16 @@ func (h *DepositTypeHandler) DeleteDepositType(c echo.Context) error {
 
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
-			Message: "invalid deposit type id",
-		})
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid deposit type id")
 	}
 
 	depositType, err := h.depositTypeService.DeleteDepositType(ctx, id)
 	if err != nil {
 		switch {
 		case errors.Is(err, errs.ErrDepositTypeNotFoundOrDeleted):
-			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
-				Message: errs.ErrDepositTypeNotFoundOrDeleted.Error(),
-			})
+			return echo.NewHTTPError(http.StatusNotFound, errs.ErrDepositTypeNotFoundOrDeleted.Error())
 		default:
-			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
-				Message: "failed to delete deposit type",
-			})
+			return echo.NewHTTPError(http.StatusInternalServerError, "failed to delete deposit type")
 		}
 	}
 
