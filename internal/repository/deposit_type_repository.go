@@ -7,6 +7,8 @@ import (
 	"anditakaesar.com/bank-saving-system/internal/constants"
 	"anditakaesar.com/bank-saving-system/internal/errs"
 	"anditakaesar.com/bank-saving-system/internal/models"
+	"anditakaesar.com/bank-saving-system/internal/params"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
@@ -15,7 +17,7 @@ import (
 type DepositTypeRepository interface {
 	GetDepositTypes(ctx context.Context, page, size int) ([]models.DepositType, error)
 	CreateDepositType(ctx context.Context, name string, interestRate decimal.Decimal) (*models.DepositType, error)
-	UpdateDepositType(ctx context.Context, id int64, name string) (*models.DepositType, error)
+	UpdateDepositType(ctx context.Context, param params.UpdateDepositTypeParam) (*models.DepositType, error)
 	DeleteDepositType(ctx context.Context, id int64) (*models.DepositType, error)
 }
 
@@ -101,10 +103,61 @@ func (r *depositTypeRepository) CreateDepositType(ctx context.Context, name stri
 	return &c, nil
 }
 
-func (r *depositTypeRepository) UpdateDepositType(ctx context.Context, id int64, name string) (*models.DepositType, error) {
-	return nil, nil
+func (r *depositTypeRepository) UpdateDepositType(ctx context.Context, param params.UpdateDepositTypeParam) (*models.DepositType, error) {
+	const query = `
+		UPDATE deposit_types
+		SET name = $1, annual_interest_rate = $2, updated_at = NOW()
+		WHERE id = $3 AND deleted_at IS NULL
+		RETURNING id, name, annual_interest_rate, created_at, updated_at, deleted_at
+	`
+	var c models.DepositType
+
+	err := r.db.QueryRow(ctx, query, param.Name, param.AnnualInterestRate, param.ID).Scan(
+		&c.ID,
+		&c.Name,
+		&c.AnnualInterestRate,
+		&c.CreatedAt,
+		&c.UpdatedAt,
+		&c.DeletedAt,
+	)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, errs.ErrDepositTypeNotFoundOrDeleted
+		}
+		if pgErr, ok := err.(*pgconn.PgError); ok {
+			if pgErr.Code == "23505" { // duplicate err
+				return nil, errs.ErrDepositTypeNameExists
+			}
+		}
+		return nil, err
+	}
+
+	return &c, nil
 }
 
 func (r *depositTypeRepository) DeleteDepositType(ctx context.Context, id int64) (*models.DepositType, error) {
-	return nil, nil
+	const query = `
+		UPDATE deposit_types
+		SET updated_at = NOW(), deleted_at = NOW()
+		WHERE id = $1 AND deleted_at IS NULL
+		RETURNING id, name, annual_interest_rate, created_at, updated_at, deleted_at
+	`
+	var c models.DepositType
+
+	err := r.db.QueryRow(ctx, query, id).Scan(
+		&c.ID,
+		&c.Name,
+		&c.AnnualInterestRate,
+		&c.CreatedAt,
+		&c.UpdatedAt,
+		&c.DeletedAt,
+	)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, errs.ErrDepositTypeNotFoundOrDeleted
+		}
+		return nil, err
+	}
+
+	return &c, nil
 }

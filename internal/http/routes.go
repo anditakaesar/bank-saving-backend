@@ -36,6 +36,6 @@ func registerDepositTypeRoutes(api *echo.Group, depositTypeService service.Depos
 
 	depositTypeGroup.GET("", depositTypeHandler.ListDepositTypes)
 	depositTypeGroup.POST("", depositTypeHandler.CreateDepositType)
-	// depositTypeGroup.PATCH("/:id", depositTypeHandler.UpdateDepositType)
-	// depositTypeGroup.DELETE("/:id", depositTypeHandler.DeleteDepositType)
+	depositTypeGroup.PATCH("/:id", depositTypeHandler.UpdateDepositType)
+	depositTypeGroup.DELETE("/:id", depositTypeHandler.DeleteDepositType)
 }
