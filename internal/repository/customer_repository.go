@@ -89,7 +89,7 @@ func (r *customerRepository) CreateCustomer(ctx context.Context, name string) (*
 	)
 	if err != nil {
 		if pgErr, ok := err.(*pgconn.PgError); ok {
-			if pgErr.Code == "23505" { // duplicate err
+			if pgErr.Code == constants.PGERR_DUPLICATE_CODE { // duplicate err
 				return nil, errs.ErrCustomerNameExists
 			}
 		}
@@ -119,6 +119,13 @@ func (r *customerRepository) UpdateCustomer(ctx context.Context, id int64, name 
 		if err == pgx.ErrNoRows {
 			return nil, errs.ErrCustomerNotFoundOrDeleted
 		}
+
+		if pgErr, ok := err.(*pgconn.PgError); ok {
+			if pgErr.Code == constants.PGERR_DUPLICATE_CODE { // duplicate err
+				return nil, errs.ErrCustomerNameExists
+			}
+		}
+
 		return nil, err
 	}
 
@@ -144,12 +151,6 @@ func (r *customerRepository) DeleteCustomer(ctx context.Context, id int64) (*mod
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, errs.ErrCustomerNotFoundOrDeleted
-		}
-
-		if pgErr, ok := err.(*pgconn.PgError); ok {
-			if pgErr.Code == "23505" { // duplicate err
-				return nil, errs.ErrCustomerNameExists
-			}
 		}
 
 		return nil, err

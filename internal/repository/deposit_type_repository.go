@@ -93,7 +93,7 @@ func (r *depositTypeRepository) CreateDepositType(ctx context.Context, name stri
 	)
 	if err != nil {
 		if pgErr, ok := err.(*pgconn.PgError); ok {
-			if pgErr.Code == "23505" { // duplicate err
+			if pgErr.Code == constants.PGERR_DUPLICATE_CODE { // duplicate err
 				return nil, errs.ErrDepositTypeNameExists
 			}
 		}
@@ -125,7 +125,7 @@ func (r *depositTypeRepository) UpdateDepositType(ctx context.Context, param par
 			return nil, errs.ErrDepositTypeNotFoundOrDeleted
 		}
 		if pgErr, ok := err.(*pgconn.PgError); ok {
-			if pgErr.Code == "23505" { // duplicate err
+			if pgErr.Code == constants.PGERR_DUPLICATE_CODE { // duplicate err
 				return nil, errs.ErrDepositTypeNameExists
 			}
 		}
