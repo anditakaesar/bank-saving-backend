@@ -78,7 +78,7 @@ func (h *CustomerHandler) CreateCustomer(c echo.Context) error {
 		}
 
 		return c.JSON(http.StatusInternalServerError, dto.ApiResponse{
-			Message: "failed to crate customer",
+			Message: "failed to create customer",
 		})
 	}
 

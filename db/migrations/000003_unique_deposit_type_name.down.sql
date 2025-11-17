@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS unq_deposit_type_name_not_deleted;

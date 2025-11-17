@@ -31,13 +31,13 @@ func (r *customerRepository) GetCustomers(ctx context.Context, page, size int) (
 	if page < constants.DEFAULT_PAGE {
 		page = constants.DEFAULT_PAGE
 	}
-	if size < constants.DEFAULT_PAGE {
+	if size < 0 {
 		size = constants.DEFAULT_PAGE_SIZE
 	}
 
 	offset := (page - 1) * size
 
-	query := `
+	const query = `
         SELECT id, name, created_at, updated_at, deleted_at
         FROM customers
         WHERE deleted_at IS NULL
@@ -100,7 +100,7 @@ func (r *customerRepository) CreateCustomer(ctx context.Context, name string) (*
 }
 
 func (r *customerRepository) UpdateCustomer(ctx context.Context, id int64, name string) (*models.Customer, error) {
-	query := `
+	const query = `
 		UPDATE customers
 		SET name = $1, updated_at = NOW()
 		WHERE id = $2 AND deleted_at IS NULL
@@ -126,7 +126,7 @@ func (r *customerRepository) UpdateCustomer(ctx context.Context, id int64, name 
 }
 
 func (r *customerRepository) DeleteCustomer(ctx context.Context, id int64) (*models.Customer, error) {
-	query := `
+	const query = `
 		UPDATE customers
 		SET deleted_at = NOW(), updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL

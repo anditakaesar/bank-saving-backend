@@ -6,11 +6,21 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-func RegisterRoutes(e *echo.Echo, customerService service.CustomerService) {
+type RouteDependency struct {
+	CustomerService    service.CustomerService
+	DepositTypeService service.DepositTypeService
+}
+
+func RegisterRoutes(e *echo.Echo, dep RouteDependency) {
 	api := e.Group("/api")
 	api.Use(CORSMiddleware())
 	api.Use(AuthMiddleware)
 
+	registerCustomerRoutes(api, dep.CustomerService)
+	registerDepositTypeRoutes(api, dep.DepositTypeService)
+}
+
+func registerCustomerRoutes(api *echo.Group, customerService service.CustomerService) {
 	customerHandler := handlers.NewCustomerHandler(customerService)
 	customerGroup := api.Group("/customers")
 
@@ -18,4 +28,14 @@ func RegisterRoutes(e *echo.Echo, customerService service.CustomerService) {
 	customerGroup.POST("", customerHandler.CreateCustomer)
 	customerGroup.PATCH("/:id", customerHandler.UpdateCustomer)
 	customerGroup.DELETE("/:id", customerHandler.DeleteCustomer)
+}
+
+func registerDepositTypeRoutes(api *echo.Group, depositTypeService service.DepositTypeService) {
+	depositTypeHandler := handlers.NewDepositTypeHandler(depositTypeService)
+	depositTypeGroup := api.Group("/deposit-types")
+
+	depositTypeGroup.GET("", depositTypeHandler.ListDepositTypes)
+	depositTypeGroup.POST("", depositTypeHandler.CreateDepositType)
+	// depositTypeGroup.PATCH("/:id", depositTypeHandler.UpdateDepositType)
+	// depositTypeGroup.DELETE("/:id", depositTypeHandler.DeleteDepositType)
 }
