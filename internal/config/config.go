@@ -8,10 +8,19 @@ type Configuration struct {
 	ApiToken    string
 }
 
+func getPort() string {
+	envPORT := os.Getenv("PORT")
+	if envPORT == "" {
+		return "8080"
+	}
+
+	return envPORT
+}
+
 func Load() Configuration {
 	return Configuration{
 		DatabaseURL: os.Getenv("DATABASE_URL"),
-		Port:        os.Getenv("PORT"),
+		Port:        getPort(),
 		ApiToken:    os.Getenv("API_TOKEN"),
 	}
 }
