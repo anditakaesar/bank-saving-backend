@@ -15,8 +15,12 @@ func SetupRoutes(e *echo.Echo, pool *pgxpool.Pool) {
 	depositTypeRepo := repository.NewDepositTypeRepository(pool)
 	depositTypeService := service.NewDepositTypeService(depositTypeRepo)
 
+	accountRepo := repository.NewAccountRepository(pool)
+	accountService := service.NewAccountService(accountRepo)
+
 	http.RegisterRoutes(e, http.RouteDependency{
 		CustomerService:    customerService,
 		DepositTypeService: depositTypeService,
+		AccountService:     accountService,
 	})
 }

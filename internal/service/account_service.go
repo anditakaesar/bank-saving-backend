@@ -1,0 +1,44 @@
+package service
+
+import (
+	"context"
+
+	"anditakaesar.com/bank-saving-system/internal/errs"
+	"anditakaesar.com/bank-saving-system/internal/models"
+	"anditakaesar.com/bank-saving-system/internal/params"
+	"anditakaesar.com/bank-saving-system/internal/repository"
+	"github.com/shopspring/decimal"
+)
+
+type AccountService interface {
+	ListAccountsByCustomer(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error)
+	CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error)
+}
+
+type accountService struct {
+	repo repository.AccountRepository
+}
+
+func NewAccountService(accountRepository repository.AccountRepository) AccountService {
+	return &accountService{repo: accountRepository}
+}
+
+func (s *accountService) ListAccountsByCustomer(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error) {
+	return s.repo.GetAccounts(ctx, param)
+}
+
+func (s *accountService) CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error) {
+	if param.CustomerID <= 0 {
+		return nil, errs.ErrCustomerNotFoundOrDeleted
+	}
+
+	if param.DepositTypeID <= 0 {
+		return nil, errs.ErrDepositTypeNotFoundOrDeleted
+	}
+
+	if param.Balance.Cmp(decimal.Zero) <= 0 {
+		return nil, errs.ErrAccountInvalidBalance
+	}
+
+	return s.repo.CreateAccount(ctx, param)
+}

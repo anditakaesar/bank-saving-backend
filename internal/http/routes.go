@@ -9,6 +9,7 @@ import (
 type RouteDependency struct {
 	CustomerService    service.CustomerService
 	DepositTypeService service.DepositTypeService
+	AccountService     service.AccountService
 }
 
 func RegisterRoutes(e *echo.Echo, dep RouteDependency) {
@@ -16,18 +17,22 @@ func RegisterRoutes(e *echo.Echo, dep RouteDependency) {
 	api.Use(CORSMiddleware())
 	api.Use(AuthMiddleware)
 
-	registerCustomerRoutes(api, dep.CustomerService)
+	registerCustomerRoutes(api, dep.CustomerService, dep.AccountService)
 	registerDepositTypeRoutes(api, dep.DepositTypeService)
 }
 
-func registerCustomerRoutes(api *echo.Group, customerService service.CustomerService) {
-	customerHandler := handlers.NewCustomerHandler(customerService)
+func registerCustomerRoutes(api *echo.Group, customerService service.CustomerService, accountService service.AccountService) {
+	customerHandler := handlers.NewCustomerHandler(customerService, accountService)
 	customerGroup := api.Group("/customers")
 
 	customerGroup.GET("", customerHandler.ListCustomers)
 	customerGroup.POST("", customerHandler.CreateCustomer)
 	customerGroup.PATCH("/:id", customerHandler.UpdateCustomer)
 	customerGroup.DELETE("/:id", customerHandler.DeleteCustomer)
+
+	custAccountGroup := customerGroup.Group("/:customerID/accounts")
+	custAccountGroup.GET("", customerHandler.ListAccountByCustomer)
+	custAccountGroup.POST("", customerHandler.CreateAccount)
 }
 
 func registerDepositTypeRoutes(api *echo.Group, depositTypeService service.DepositTypeService) {

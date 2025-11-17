@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS unq_account_name_by_customer_not_deleted;

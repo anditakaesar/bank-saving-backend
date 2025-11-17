@@ -8,16 +8,21 @@ import (
 
 	"anditakaesar.com/bank-saving-system/internal/errs"
 	"anditakaesar.com/bank-saving-system/internal/http/dto"
+	"anditakaesar.com/bank-saving-system/internal/params"
 	"anditakaesar.com/bank-saving-system/internal/service"
 	"github.com/labstack/echo/v4"
 )
 
 type CustomerHandler struct {
 	customerService service.CustomerService
+	accountService  service.AccountService
 }
 
-func NewCustomerHandler(customerService service.CustomerService) *CustomerHandler {
-	return &CustomerHandler{customerService: customerService}
+func NewCustomerHandler(customerService service.CustomerService, accountService service.AccountService) *CustomerHandler {
+	return &CustomerHandler{
+		customerService: customerService,
+		accountService:  accountService,
+	}
 }
 
 func (h *CustomerHandler) ListCustomers(c echo.Context) error {
@@ -172,6 +177,118 @@ func (h *CustomerHandler) DeleteCustomer(c echo.Context) error {
 		Body: dto.CustomerItem{
 			ID:   customer.ID,
 			Name: customer.Name,
+		},
+	})
+}
+
+func (h *CustomerHandler) ListAccountByCustomer(c echo.Context) error {
+	ctx := c.Request().Context()
+
+	page, _ := strconv.Atoi(c.QueryParam("page"))
+	size, _ := strconv.Atoi(c.QueryParam("size"))
+
+	req := dto.ListAccountByCustomerReq{
+		Page: page,
+		Size: size,
+	}
+
+	customerID, err := strconv.ParseInt(c.Param("customerID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid customer id",
+		})
+	}
+
+	accounts, err := h.accountService.ListAccountsByCustomer(ctx, params.GetAccountsParam{
+		CustomerID: customerID,
+		Page:       req.Page,
+		Size:       req.Size,
+	})
+
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
+			Message: "failed to fetch accounts by customer id",
+		})
+	}
+
+	items := make([]dto.AccountItem, 0, len(accounts))
+	for _, acc := range accounts {
+		items = append(items, dto.AccountItem{
+			ID:                 acc.ID,
+			Name:               acc.Name,
+			DepositTypeName:    acc.DepositTypeName,
+			AnnualInterestRate: acc.AnnualInterestRate,
+			Balance:            acc.Balance,
+		})
+	}
+
+	return c.JSON(http.StatusOK, dto.ApiResponse[dto.ListAccountByCustomerResponse]{
+		Body: dto.ListAccountByCustomerResponse{
+			List: items,
+		},
+		Message: "success",
+	})
+
+}
+
+func (h *CustomerHandler) CreateAccount(c echo.Context) error {
+	customerID, err := strconv.ParseInt(c.Param("customerID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid customer id",
+		})
+	}
+
+	var req dto.CreateAccountByCustomer
+	err = c.Bind(&req)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid request body",
+		})
+	}
+
+	account, err := h.accountService.CreateAccount(c.Request().Context(), params.CreateAccountParam{
+		CustomerID:    customerID,
+		DepositTypeID: req.DepositTypeID,
+		Name:          req.Name,
+		Balance:       req.Balance,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, errs.ErrCustomerNotFoundOrDeleted):
+			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
+				Message: errs.ErrCustomerNotFoundOrDeleted.Error(),
+			})
+
+		case errors.Is(err, errs.ErrDepositTypeNotFoundOrDeleted):
+			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
+				Message: errs.ErrDepositTypeNotFoundOrDeleted.Error(),
+			})
+
+		case errors.Is(err, errs.ErrAccountInvalidBalance):
+			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+				Message: errs.ErrAccountInvalidBalance.Error(),
+			})
+
+		case errors.Is(err, errs.ErrAccountNameExists):
+			return c.JSON(http.StatusConflict, dto.ApiResponse[any]{
+				Message: errs.ErrAccountNameExists.Error(),
+			})
+
+		default:
+			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
+				Message: "failed to create account",
+			})
+		}
+	}
+
+	return c.JSON(http.StatusCreated, dto.ApiResponse[dto.AccountItem]{
+		Body: dto.AccountItem{
+			ID:                 account.ID,
+			Name:               account.Name,
+			DepositTypeName:    account.DepositTypeName,
+			AnnualInterestRate: account.AnnualInterestRate,
+			Balance:            account.Balance,
 		},
 	})
 }

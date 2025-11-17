@@ -1,0 +1,158 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"anditakaesar.com/bank-saving-system/internal/constants"
+	"anditakaesar.com/bank-saving-system/internal/errs"
+	"anditakaesar.com/bank-saving-system/internal/models"
+	"anditakaesar.com/bank-saving-system/internal/params"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shopspring/decimal"
+)
+
+type AccountRepository interface {
+	GetAccounts(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error)
+	CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error)
+}
+
+type accountRepository struct {
+	db *pgxpool.Pool
+}
+
+func NewAccountRepository(db *pgxpool.Pool) AccountRepository {
+	return &accountRepository{db: db}
+}
+
+func (r *accountRepository) GetAccounts(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error) {
+	if param.Page < constants.DEFAULT_PAGE {
+		param.Page = constants.DEFAULT_PAGE
+	}
+	if param.Size <= 0 {
+		param.Size = constants.DEFAULT_PAGE_SIZE
+	}
+
+	offset := (param.Page - 1) * param.Size
+
+	const query = `
+		SELECT id, customer_id, name, balance, deposit_type_id, deposit_type_name, annual_interest_rate, created_at, updated_at, deleted_at
+		FROM accounts
+		WHERE customer_id = $1 AND deleted_at is NULL
+		LIMIT $2 OFFSET $3
+	`
+
+	rows, err := r.db.Query(ctx, query, param.CustomerID, param.Size, offset)
+	if err != nil {
+		return nil, fmt.Errorf("query accounts: %w", err)
+	}
+	defer rows.Close()
+
+	accounts := []models.Account{}
+
+	for rows.Next() {
+		var c models.Account
+		err := rows.Scan(
+			&c.ID,
+			&c.CustomerID,
+			&c.Name,
+			&c.Balance,
+			&c.DepositTypeID,
+			&c.DepositTypeName,
+			&c.AnnualInterestRate,
+			&c.CreatedAt,
+			&c.UpdatedAt,
+			&c.DeletedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		accounts = append(accounts, c)
+	}
+
+	return accounts, rows.Err()
+}
+
+func (r *accountRepository) CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	defer tx.Rollback(ctx)
+
+	var customerExists bool
+	err = tx.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM customers WHERE id=$1 AND deleted_at IS NULL)`,
+		param.CustomerID,
+	).Scan(&customerExists)
+	if err != nil {
+		return nil, err
+	}
+
+	if !customerExists {
+		return nil, errs.ErrCustomerNotFoundOrDeleted
+	}
+
+	var depositTypeName string
+	var annualInterestRate decimal.Decimal
+	err = tx.QueryRow(ctx,
+		`SELECT name, annual_interest_rate 
+		 FROM deposit_types 
+		 WHERE id=$1 AND deleted_at IS NULL`,
+		param.DepositTypeID,
+	).Scan(&depositTypeName, &annualInterestRate)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errs.ErrDepositTypeNotFoundOrDeleted
+		}
+		return nil, err
+	}
+
+	var account models.Account
+	account.Balance = param.Balance
+	account.CustomerID = param.CustomerID
+	account.Name = param.Name
+	account.DepositTypeID = param.DepositTypeID
+	account.DepositTypeName = depositTypeName
+	account.AnnualInterestRate = annualInterestRate
+
+	err = tx.QueryRow(ctx,
+		`INSERT INTO accounts 
+		(customer_id, name, balance, deposit_type_id, deposit_type_name, annual_interest_rate)
+		VALUES ($1,$2,$3,$4,$5,$6)
+		RETURNING id, created_at, updated_at, deleted_at`,
+		account.CustomerID, account.Name, account.Balance,
+		account.DepositTypeID, account.DepositTypeName, account.AnnualInterestRate,
+	).Scan(&account.ID, &account.CreatedAt, &account.UpdatedAt, &account.DeletedAt)
+	if err != nil {
+		if pgErr, ok := err.(*pgconn.PgError); ok {
+			if pgErr.Code == constants.PGERR_DUPLICATE_CODE {
+				return nil, errs.ErrAccountNameExists
+			}
+		}
+		return nil, err
+	}
+
+	if account.Balance.Cmp(decimal.Zero) > 0 {
+		_, err = tx.Exec(ctx,
+			`INSERT INTO account_transactions 
+			(account_id, amount, type)
+			VALUES ($1, $2, $3)`,
+			account.ID, account.Balance, constants.TRX_TYPE_DEPOSIT,
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	err = tx.Commit(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &account, nil
+}

@@ -11,4 +11,7 @@ var (
 	ErrDepositTypeInvalidName         = errors.New("invalid deposit type name")
 	ErrDepositTypeInvalidInterestRate = errors.New("annual interest rate must be > 0")
 	ErrDepositTypeNotFoundOrDeleted   = errors.New("deposit type not found")
+
+	ErrAccountInvalidBalance = errors.New("balance must be > 0")
+	ErrAccountNameExists     = errors.New("account name already exist")
 )
