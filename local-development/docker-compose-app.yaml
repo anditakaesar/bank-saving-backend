@@ -1,0 +1,15 @@
+services:
+  app:
+    image: anditakaesar/bank-saving-backend:latest
+    container_name: banking_system_app
+    user: "1000:1000"
+    env_file:
+      - .env
+    networks:
+      - banking_net
+    ports:
+      - "8080:5001"
+
+networks:
+  banking_net:
+    external: true
