@@ -8,6 +8,7 @@ import (
 
 func RegisterRoutes(e *echo.Echo, customerService service.CustomerService) {
 	api := e.Group("/api")
+	api.Use(CORSMiddleware())
 	api.Use(AuthMiddleware)
 
 	customerHandler := handlers.NewCustomerHandler(customerService)
