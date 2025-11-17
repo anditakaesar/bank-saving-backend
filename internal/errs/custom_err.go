@@ -12,8 +12,9 @@ var (
 	ErrDepositTypeInvalidInterestRate = errors.New("annual interest rate must be > 0")
 	ErrDepositTypeNotFoundOrDeleted   = errors.New("deposit type not found")
 
-	ErrAccountNotFoundOrDeleted = errors.New("account not found")
-	ErrAccountInvalidBalance    = errors.New("balance must be > 0")
-	ErrAccountNameExists        = errors.New("account name already exist")
-	ErrAccountInvalidName       = errors.New("invalid account name")
+	ErrAccountNotFoundOrDeleted   = errors.New("account not found")
+	ErrAccountInvalidBalance      = errors.New("balance must be > 0")
+	ErrAccountNameExists          = errors.New("account name already exist")
+	ErrAccountInvalidName         = errors.New("invalid account name")
+	ErrAccountInsufficientBalance = errors.New("insufficient balance")
 )

@@ -20,3 +20,9 @@ type UpdateAccountParam struct {
 	CustomerID int64
 	Name       string
 }
+
+type UpdateAccountBalance struct {
+	ID         int64
+	CustomerID int64
+	Amount     decimal.Decimal
+}

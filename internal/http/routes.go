@@ -34,6 +34,8 @@ func registerCustomerRoutes(api *echo.Group, customerService service.CustomerSer
 	custAccountGroup.GET("", customerHandler.ListAccountByCustomer)
 	custAccountGroup.POST("", customerHandler.CreateAccount)
 	custAccountGroup.PATCH("/:accountID", customerHandler.UpdateAccount)
+	custAccountGroup.POST("/:accountID/deposit", customerHandler.DepositAccount)
+	custAccountGroup.POST("/:accountID/withdraw", customerHandler.WithdrawAccount)
 }
 
 func registerDepositTypeRoutes(api *echo.Group, depositTypeService service.DepositTypeService) {

@@ -19,6 +19,7 @@ type AccountRepository interface {
 	GetAccounts(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error)
 	CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error)
 	UpdateAccount(ctx context.Context, param params.UpdateAccountParam) (*models.Account, error)
+	UpdateAccountBalance(ctx context.Context, param params.UpdateAccountBalance) (*models.Account, error)
 }
 
 type accountRepository struct {
@@ -190,6 +191,80 @@ func (r *accountRepository) UpdateAccount(ctx context.Context, param params.Upda
 			}
 		}
 
+		return nil, err
+	}
+
+	return &c, nil
+}
+
+func (r *accountRepository) UpdateAccountBalance(ctx context.Context, param params.UpdateAccountBalance) (*models.Account, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	defer tx.Rollback(ctx)
+
+	var balance decimal.Decimal
+	err = tx.QueryRow(ctx, `
+		SELECT balance
+		FROM accounts
+		WHERE id = $1 AND customer_id = $2 AND deleted_at IS NULL
+	`, param.ID, param.CustomerID).Scan(&balance)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, errs.ErrAccountNotFoundOrDeleted
+		}
+		return nil, err
+	}
+
+	// deposit case
+	newBalance := decimal.Sum(balance, param.Amount)
+
+	var c models.Account
+	// withdraw case
+	// if newBalance < 0
+	if newBalance.LessThan(decimal.Zero) {
+		return nil, errs.ErrAccountInsufficientBalance
+	}
+	// update the balance
+	err = tx.QueryRow(ctx, `
+		UPDATE accounts
+		SET balance = $1, updated_at = NOW()
+		WHERE id = $2 AND customer_id = $3 AND deleted_at IS NULL
+		RETURNING id, name, customer_id, deposit_type_name, annual_interest_rate, deposit_type_id, balance, created_at, updated_at, deleted_at 
+	`, newBalance, param.ID, param.CustomerID).Scan(
+		&c.ID,
+		&c.Name,
+		&c.CustomerID,
+		&c.DepositTypeName,
+		&c.AnnualInterestRate,
+		&c.DepositTypeID,
+		&c.Balance,
+		&c.CreatedAt,
+		&c.UpdatedAt,
+		&c.DeletedAt,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	transactionType := constants.TRX_TYPE_DEPOSIT
+	if newBalance.LessThanOrEqual(balance) {
+		transactionType = constants.TRX_TYPE_WITHDRAWAL
+	}
+	_, err = tx.Exec(ctx,
+		`INSERT INTO account_transactions 
+			(account_id, amount, type)
+			VALUES ($1, $2, $3)`,
+		param.ID, param.Amount, transactionType,
+	)
+	if err != nil {
+		return nil, err
+	}
+	err = tx.Commit(ctx)
+	if err != nil {
 		return nil, err
 	}
 

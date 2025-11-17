@@ -15,6 +15,8 @@ type AccountService interface {
 	ListAccountsByCustomer(ctx context.Context, param params.GetAccountsParam) ([]models.Account, error)
 	CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error)
 	UpdateAccount(ctx context.Context, param params.UpdateAccountParam) (*models.Account, error)
+	DepositAccount(ctx context.Context, param params.UpdateAccountBalance) (*models.Account, error)
+	WithdrawAccount(ctx context.Context, param params.UpdateAccountBalance) (*models.Account, error)
 }
 
 type accountService struct {
@@ -52,4 +54,15 @@ func (s *accountService) UpdateAccount(ctx context.Context, param params.UpdateA
 	}
 
 	return s.repo.UpdateAccount(ctx, param)
+}
+
+func (s *accountService) DepositAccount(ctx context.Context, param params.UpdateAccountBalance) (*models.Account, error) {
+	return s.repo.UpdateAccountBalance(ctx, param)
+}
+
+func (s *accountService) WithdrawAccount(ctx context.Context, param params.UpdateAccountBalance) (*models.Account, error) {
+	if param.Amount.IsPositive() {
+		param.Amount = param.Amount.Neg()
+	}
+	return s.repo.UpdateAccountBalance(ctx, param)
 }

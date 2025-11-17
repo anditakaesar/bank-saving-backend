@@ -11,6 +11,7 @@ import (
 	"anditakaesar.com/bank-saving-system/internal/params"
 	"anditakaesar.com/bank-saving-system/internal/service"
 	"github.com/labstack/echo/v4"
+	"github.com/shopspring/decimal"
 )
 
 type CustomerHandler struct {
@@ -347,5 +348,124 @@ func (h *CustomerHandler) UpdateAccount(c echo.Context) error {
 			AnnualInterestRate: account.AnnualInterestRate,
 			Balance:            account.Balance,
 		},
+		Message: "success",
+	})
+}
+
+func (h *CustomerHandler) DepositAccount(c echo.Context) error {
+	customerID, err := strconv.ParseInt(c.Param("customerID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid customer id",
+		})
+	}
+
+	accountID, err := strconv.ParseInt(c.Param("accountID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid account id",
+		})
+	}
+
+	var req dto.UpdateAccountBalanceRequest
+	err = c.Bind(&req)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid request body",
+		})
+	}
+
+	if req.Amount.LessThanOrEqual(decimal.Zero) {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid request body",
+		})
+	}
+
+	account, err := h.accountService.DepositAccount(c.Request().Context(), params.UpdateAccountBalance{
+		ID:         accountID,
+		CustomerID: customerID,
+		Amount:     req.Amount,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, errs.ErrAccountNotFoundOrDeleted):
+			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
+				Message: errs.ErrAccountNotFoundOrDeleted.Error(),
+			})
+
+		default:
+			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
+				Message: "failed to deposit account",
+			})
+		}
+	}
+
+	return c.JSON(http.StatusCreated, dto.ApiResponse[dto.AccountItem]{
+		Body: dto.AccountItem{
+			ID:                 account.ID,
+			Name:               account.Name,
+			DepositTypeName:    account.DepositTypeName,
+			AnnualInterestRate: account.AnnualInterestRate,
+			Balance:            account.Balance,
+		},
+		Message: "success",
+	})
+}
+
+func (h *CustomerHandler) WithdrawAccount(c echo.Context) error {
+	customerID, err := strconv.ParseInt(c.Param("customerID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid customer id",
+		})
+	}
+
+	accountID, err := strconv.ParseInt(c.Param("accountID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid account id",
+		})
+	}
+
+	var req dto.UpdateAccountBalanceRequest
+	err = c.Bind(&req)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid request body",
+		})
+	}
+
+	account, err := h.accountService.WithdrawAccount(c.Request().Context(), params.UpdateAccountBalance{
+		ID:         accountID,
+		CustomerID: customerID,
+		Amount:     req.Amount,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, errs.ErrAccountNotFoundOrDeleted):
+			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
+				Message: errs.ErrAccountNotFoundOrDeleted.Error(),
+			})
+		case errors.Is(err, errs.ErrAccountInsufficientBalance):
+			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+				Message: errs.ErrAccountInsufficientBalance.Error(),
+			})
+
+		default:
+			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
+				Message: "failed to withdraw account",
+			})
+		}
+	}
+
+	return c.JSON(http.StatusCreated, dto.ApiResponse[dto.AccountItem]{
+		Body: dto.AccountItem{
+			ID:                 account.ID,
+			Name:               account.Name,
+			DepositTypeName:    account.DepositTypeName,
+			AnnualInterestRate: account.AnnualInterestRate,
+			Balance:            account.Balance,
+		},
+		Message: "success",
 	})
 }
