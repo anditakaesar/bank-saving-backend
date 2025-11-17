@@ -53,3 +53,8 @@ type CreateDepositTypeRequest struct {
 	Name               string          `json:"name"`
 	AnnualInterestRate decimal.Decimal `json:"annualInterestRate"`
 }
+
+type UpdateDepositTypeRequest struct {
+	Name               string          `json:"name"`
+	AnnualInterestRate decimal.Decimal `json:"annualInterestRate"`
+}

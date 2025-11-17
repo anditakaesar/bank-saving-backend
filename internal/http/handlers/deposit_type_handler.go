@@ -23,14 +23,14 @@ func (h *DepositTypeHandler) ListDepositTypes(c echo.Context) error {
 
 	err := req.Parse(c.QueryParam("page"), c.QueryParam("size"))
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
 			Message: err.Error(),
 		})
 	}
 
 	depositTypes, err := h.depositTypeService.ListDepositTypes(c.Request().Context(), req.Page, req.Size)
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, dto.ApiResponse{
+		return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
 			Body:    nil,
 			Message: "failed to fetch deposit types",
 		})
@@ -45,7 +45,7 @@ func (h *DepositTypeHandler) ListDepositTypes(c echo.Context) error {
 		})
 	}
 
-	return c.JSON(http.StatusOK, dto.ApiResponse{
+	return c.JSON(http.StatusOK, dto.ApiResponse[dto.ListDepositTypesResponse]{
 		Body: dto.ListDepositTypesResponse{
 			List: items,
 		},
@@ -58,7 +58,7 @@ func (h *DepositTypeHandler) CreateDepositType(c echo.Context) error {
 
 	err := c.Bind(&req)
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
 			Message: "invalid request body",
 		})
 	}
@@ -67,25 +67,25 @@ func (h *DepositTypeHandler) CreateDepositType(c echo.Context) error {
 	if err != nil {
 		switch {
 		case errors.Is(err, errs.ErrDepositTypeNameExists):
-			return c.JSON(http.StatusConflict, dto.ApiResponse{
+			return c.JSON(http.StatusConflict, dto.ApiResponse[any]{
 				Message: errs.ErrDepositTypeNameExists.Error(),
 			})
 		case errors.Is(err, errs.ErrDepositTypeInvalidName):
-			return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
 				Message: errs.ErrDepositTypeInvalidName.Error(),
 			})
 		case errors.Is(err, errs.ErrDepositTypeInvalidInterestRate):
-			return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
 				Message: errs.ErrDepositTypeInvalidInterestRate.Error(),
 			})
 		default:
-			return c.JSON(http.StatusInternalServerError, dto.ApiResponse{
+			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
 				Message: "failed to create deposit type",
 			})
 		}
 	}
 
-	return c.JSON(http.StatusCreated, dto.ApiResponse{
+	return c.JSON(http.StatusCreated, dto.ApiResponse[dto.DepositTypeItem]{
 		Body: dto.DepositTypeItem{
 			ID:                 depositType.ID,
 			Name:               depositType.Name,

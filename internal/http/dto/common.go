@@ -1,6 +1,6 @@
 package dto
 
-type ApiResponse struct {
-	Body    interface{} `json:"body"`
-	Message string      `json:"message"`
+type ApiResponse[T any] struct {
+	Body    T      `json:"body"`
+	Message string `json:"message"`
 }
