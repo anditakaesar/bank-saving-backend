@@ -18,3 +18,11 @@ type ApiResponse struct {
 	Body    interface{} `json:"body"`
 	Message string      `json:"message"`
 }
+
+type CreateCustomerRequest struct {
+	Name string `json:"name"`
+}
+
+type UpdateCustomerRequest struct {
+	Name string `json:"name"`
+}

@@ -15,4 +15,7 @@ func RegisterRoutes(e *echo.Echo, customerService service.CustomerService) {
 	customerGroup := api.Group("/customers")
 
 	customerGroup.GET("", customerHandler.ListCustomers)
+	customerGroup.POST("", customerHandler.CreateCustomer)
+	customerGroup.PATCH("/:id", customerHandler.UpdateCustomer)
+	customerGroup.DELETE("/:id", customerHandler.DeleteCustomer)
 }

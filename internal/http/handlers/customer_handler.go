@@ -1,9 +1,12 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
+	"anditakaesar.com/bank-saving-system/internal/errs"
 	"anditakaesar.com/bank-saving-system/internal/http/dto"
 	"anditakaesar.com/bank-saving-system/internal/service"
 	"github.com/labstack/echo/v4"
@@ -47,5 +50,128 @@ func (h *CustomerHandler) ListCustomers(c echo.Context) error {
 			List: items,
 		},
 		Message: "success",
+	})
+}
+
+func (h *CustomerHandler) CreateCustomer(c echo.Context) error {
+	var req dto.CreateCustomerRequest
+
+	err := c.Bind(&req)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			Message: "invalid request body",
+		})
+	}
+
+	if strings.TrimSpace(req.Name) == "" {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			Message: "name is required",
+		})
+	}
+
+	customer, err := h.customerService.CreateCustomer(c.Request().Context(), req.Name)
+	if err != nil {
+		if errors.Is(err, errs.ErrCustomerNameExists) {
+			return c.JSON(http.StatusConflict, dto.ApiResponse{
+				Message: errs.ErrCustomerNameExists.Error(),
+			})
+		}
+
+		return c.JSON(http.StatusInternalServerError, dto.ApiResponse{
+			Message: "failed to crate customer",
+		})
+	}
+
+	return c.JSON(http.StatusCreated, dto.ApiResponse{
+		Body: dto.CustomerItem{
+			ID:   customer.ID,
+			Name: customer.Name,
+		},
+		Message: "success",
+	})
+}
+
+func (h *CustomerHandler) UpdateCustomer(c echo.Context) error {
+	ctx := c.Request().Context()
+
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			Message: "invalid customer id",
+		})
+	}
+
+	var req dto.UpdateCustomerRequest
+
+	err = c.Bind(&req)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			Message: "invalid request body",
+		})
+	}
+
+	if strings.TrimSpace(req.Name) == "" {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			Message: "name is required",
+		})
+	}
+
+	customer, err := h.customerService.UpdateCustomer(ctx, id, req.Name)
+	if err != nil {
+		if errors.Is(err, errs.ErrCustomerNotFoundOrDeleted) {
+			return c.JSON(http.StatusNotFound, dto.ApiResponse{
+				Message: "customer not found",
+			})
+		}
+
+		if errors.Is(err, errs.ErrCustomerNameExists) {
+			return c.JSON(http.StatusConflict, dto.ApiResponse{
+				Message: errs.ErrCustomerNameExists.Error(),
+			})
+		}
+
+		return c.JSON(http.StatusInternalServerError, dto.ApiResponse{
+			Message: "failed to update customer",
+		})
+	}
+
+	return c.JSON(http.StatusOK, dto.ApiResponse{
+		Message: "success",
+		Body: dto.CustomerItem{
+			ID:   customer.ID,
+			Name: customer.Name,
+		},
+	})
+}
+
+func (h *CustomerHandler) DeleteCustomer(c echo.Context) error {
+	ctx := c.Request().Context()
+
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse{
+			Message: "invalid customer id",
+		})
+	}
+
+	customer, err := h.customerService.DeleteCustomer(ctx, id)
+	if err != nil {
+		if errors.Is(err, errs.ErrCustomerNotFoundOrDeleted) {
+			return c.JSON(http.StatusNotFound, dto.ApiResponse{
+				Message: "customer not found",
+			})
+		}
+
+		return c.JSON(http.StatusInternalServerError, dto.ApiResponse{
+			Message: "failed to delete customer",
+		})
+	}
+
+	return c.JSON(http.StatusOK, dto.ApiResponse{
+		Message: "success",
+		Body: dto.CustomerItem{
+			ID:   customer.ID,
+			Name: customer.Name,
+		},
 	})
 }
