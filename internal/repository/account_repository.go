@@ -20,6 +20,7 @@ type AccountRepository interface {
 	CreateAccount(ctx context.Context, param params.CreateAccountParam) (*models.Account, error)
 	UpdateAccount(ctx context.Context, param params.UpdateAccountParam) (*models.Account, error)
 	UpdateAccountBalance(ctx context.Context, param params.UpdateAccountBalance) (*models.Account, error)
+	DeleteAccount(ctx context.Context, customerID int64, accountID int64) (*models.Account, error)
 }
 
 type accountRepository struct {
@@ -263,6 +264,67 @@ func (r *accountRepository) UpdateAccountBalance(ctx context.Context, param para
 	if err != nil {
 		return nil, err
 	}
+	err = tx.Commit(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &c, nil
+}
+
+func (r *accountRepository) DeleteAccount(ctx context.Context, customerID int64, accountID int64) (*models.Account, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	defer tx.Rollback(ctx)
+
+	var balance decimal.Decimal
+	err = tx.QueryRow(ctx, `
+		SELECT balance
+		FROM accounts
+		WHERE id = $1 AND customer_id = $2 AND deleted_at IS NULL FOR UPDATE
+	`, accountID, customerID).Scan(&balance)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, errs.ErrAccountNotFoundOrDeleted
+		}
+		return nil, err
+	}
+
+	if !balance.Equal(decimal.Zero) {
+		return nil, errs.ErrAccountBalanceNotZero
+	}
+
+	const query = `
+		UPDATE accounts
+		SET deleted_at = NOW(), updated_at = NOW()
+		WHERE id = $1 AND customer_id = $2 AND deleted_at IS NULL
+		RETURNING id, name, customer_id, deposit_type_name, annual_interest_rate, deposit_type_id, balance, created_at, updated_at, deleted_at
+	`
+	var c models.Account
+
+	err = tx.QueryRow(ctx, query, accountID, customerID).Scan(
+		&c.ID,
+		&c.Name,
+		&c.CustomerID,
+		&c.DepositTypeName,
+		&c.AnnualInterestRate,
+		&c.DepositTypeID,
+		&c.Balance,
+		&c.CreatedAt,
+		&c.UpdatedAt,
+		&c.DeletedAt,
+	)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, errs.ErrAccountNotFoundOrDeleted
+		}
+
+		return nil, err
+	}
+
 	err = tx.Commit(ctx)
 	if err != nil {
 		return nil, err

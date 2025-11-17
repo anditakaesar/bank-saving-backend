@@ -469,3 +469,50 @@ func (h *CustomerHandler) WithdrawAccount(c echo.Context) error {
 		Message: "success",
 	})
 }
+
+func (h *CustomerHandler) DeleteAccount(c echo.Context) error {
+	customerID, err := strconv.ParseInt(c.Param("customerID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid customer id",
+		})
+	}
+
+	accountID, err := strconv.ParseInt(c.Param("accountID"), 10, 64)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, dto.ApiResponse[any]{
+			Message: "invalid account id",
+		})
+	}
+
+	account, err := h.accountService.DeleteAccount(c.Request().Context(), customerID, accountID)
+	if err != nil {
+		switch {
+		case errors.Is(err, errs.ErrAccountNotFoundOrDeleted):
+			return c.JSON(http.StatusNotFound, dto.ApiResponse[any]{
+				Message: errs.ErrAccountNotFoundOrDeleted.Error(),
+			})
+
+		case errors.Is(err, errs.ErrAccountBalanceNotZero):
+			return c.JSON(http.StatusConflict, dto.ApiResponse[any]{
+				Message: errs.ErrAccountBalanceNotZero.Error(),
+			})
+
+		default:
+			return c.JSON(http.StatusInternalServerError, dto.ApiResponse[any]{
+				Message: "failed to delete account",
+			})
+		}
+	}
+
+	return c.JSON(http.StatusCreated, dto.ApiResponse[dto.AccountItem]{
+		Body: dto.AccountItem{
+			ID:                 account.ID,
+			Name:               account.Name,
+			DepositTypeName:    account.DepositTypeName,
+			AnnualInterestRate: account.AnnualInterestRate,
+			Balance:            account.Balance,
+		},
+		Message: "success",
+	})
+}

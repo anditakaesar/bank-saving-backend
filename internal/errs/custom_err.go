@@ -17,4 +17,5 @@ var (
 	ErrAccountNameExists          = errors.New("account name already exist")
 	ErrAccountInvalidName         = errors.New("invalid account name")
 	ErrAccountInsufficientBalance = errors.New("insufficient balance")
+	ErrAccountBalanceNotZero      = errors.New("balance must be 0 before deleting account")
 )
